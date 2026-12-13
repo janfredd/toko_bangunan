@@ -7,25 +7,30 @@ API dan database untuk toko bangunan. Backend memakai **Flask** dan **MySQL 8**,
 ```
 toko_bangunan/
 ├── backend/
-│   ├── app.py              # route API
+│   ├── app.py              # route API + RBAC
+│   ├── security.py         # JWT, hashing password, decorator RBAC
 │   ├── db.py               # koneksi dan pemanggilan procedure
 │   ├── setup_db.py         # migrasi database dari file SQL
 │   ├── .env                # konfigurasi lokal (jangan di-commit)
 │   ├── requirements.txt
+│   ├── tests/
+│   │   └── test_security.py
 │   └── database/
 │       ├── 00_create_database.sql
 │       ├── base.sql
 │       ├── audit_logs.sql
 │       ├── seed.sql
 │       ├── user_privilege.sql
+│       ├── create_runtime_user.sql   # akun toko_api (dijalankan manual)
 │       ├── auth/
 │       ├── functions/
 │       ├── procedure/
 │       ├── triggers/
 │       └── views/
-└── docs/postman/
-    ├── toko-bangunan.postman_collection.json
-    └── toko-bangunan-local.postman_environment.json
+├── docs/postman/
+│   ├── toko-bangunan.postman_collection.json
+│   └── toko-bangunan-local.postman_environment.json
+└── SECURITY_IMPLEMENTATION.md
 ```
 
 ## Yang Dibutuhkan
@@ -44,28 +49,43 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Periksa `.env`. Nilai user, password, dan nama database tidak boleh kosong.
+Salin `.env.example` menjadi `.env`, lalu isi nilainya. Jangan memakai user `root`
+dan jangan menulis kredensial asli ke source code.
 
 ```
 APP_HOST=127.0.0.1
 APP_PORT=3000
+APP_DEBUG=true
 
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_USER=admin_toko
-DB_PASSWORD="AdminToko#2026"
+DB_USER=toko_api
+DB_PASSWORD=password_kuat_anda
 DB_NAME=toko_bangunan_v2
+
+JWT_SECRET_KEY=secret_random_panjang
+JWT_ACCESS_TOKEN_EXPIRES=3600
 ```
 
-`DB_USER` tidak boleh `root`. API memakai user aplikasi `admin_toko`. Kredensial admin MySQL hanya diminta saat setup dan tidak disimpan di `.env`.
+API memakai akun runtime `toko_api` dengan privilege minimum. Akun ini dibuat
+manual (tidak dijalankan otomatis oleh setup):
 
-Jalankan migrasi:
+```bash
+mysql -u root -p < backend/database/create_runtime_user.sql
+```
+
+Ganti placeholder password di file SQL dengan password yang sama seperti
+`DB_PASSWORD` di `.env`. Detail lengkap ada di `SECURITY_IMPLEMENTATION.md`.
+
+Jalankan migrasi (hanya jika ingin membuat ulang database dari nol):
 
 ```bash
 python setup_db.py
 ```
 
-Script akan menanyakan user admin MySQL (default `root`) dan passwordnya secara langsung. Kalau admin MySQL belum punya password, script meminta password baru supaya tidak kosong.
+Script akan menanyakan user admin MySQL (default `root`) dan passwordnya secara
+langsung. Kalau admin MySQL belum punya password, script meminta password baru
+supaya tidak kosong.
 
 Script ini akan:
 
@@ -74,6 +94,9 @@ Script ini akan:
 3. Mengisi data contoh (user, produk, pesanan, audit log)
 4. Membuat user `admin_toko`, `kasir_toko`, dan `customer_app`
 5. Memastikan akun admin MySQL punya password
+
+`setup_db.py` bersifat **reset** dan **tidak** membuat akun `toko_api`.
+Jalankan `create_runtime_user.sql` secara manual setelahnya.
 
 Setelah selesai, cek isi database (opsional):
 
@@ -101,38 +124,41 @@ curl http://localhost:3000/api/health
 | customer | budi@gmail.com   | password123  |
 | customer | citra@gmail.com  | password123  |
 
-Password user disimpan sebagai hash SHA-256 di database.
+Password baru disimpan sebagai hash Werkzeug. Hash SHA-256 lama (data demo)
+tetap bisa login dan otomatis di-rehash ke Werkzeug saat login berhasil.
 
 ## Endpoint
 
-| Method | Endpoint                              | Keterangan                          |
-|--------|---------------------------------------|-------------------------------------|
-| GET    | `/api/health`                         | Cek status API                      |
-| POST   | `/api/auth/register`                  | Daftar customer                     |
-| POST   | `/api/auth/login`                     | Login, mengembalikan profil user    |
-| POST   | `/api/auth/change-password`           | Ganti password                      |
-| GET    | `/api/users/<id>`                     | Profil user                         |
-| GET    | `/api/products`                       | Daftar produk aktif                 |
-| GET    | `/api/products/<id>`                  | Detail produk                       |
-| POST   | `/api/products`                       | Tambah produk                       |
-| PUT    | `/api/products/<id>`                  | Update produk                       |
-| DELETE | `/api/products/<id>`                  | Hapus / nonaktifkan produk          |
-| POST   | `/api/orders`                         | Buat pesanan (item dalam JSON)      |
-| GET    | `/api/orders`                         | Semua pesanan                       |
-| GET    | `/api/orders/user/<id>`               | Pesanan milik user                  |
-| GET    | `/api/orders/<id>/detail`             | Detail item pesanan                 |
-| PUT    | `/api/orders/<id>/status`             | Ubah status pesanan                 |
-| POST   | `/api/orders/<id>/cancel`             | Batalkan pesanan, stok dikembalikan |
-| GET    | `/api/reports/total?start=&end=`      | Total penjualan selesai             |
-| GET    | `/api/reports/sales?start=&end=`      | Rekap penjualan per hari            |
-| GET    | `/api/reports/top-products?limit=5`   | Produk terlaris                     |
-| GET    | `/api/audit-logs`                     | 100 audit log terakhir              |
+Semua endpoint privat wajib memakai header `Authorization: Bearer <access_token>`.
+Login mengembalikan `access_token` di dalam `data`.
 
-Contoh body buat pesanan:
+| Method | Endpoint                              | Akses                              |
+|--------|---------------------------------------|------------------------------------|
+| GET    | `/api/health`                         | Publik                             |
+| POST   | `/api/auth/register`                  | Publik (selalu role customer)      |
+| POST   | `/api/auth/login`                     | Publik (customer & pemilik)        |
+| POST   | `/api/auth/change-password`           | Login (akun sendiri)               |
+| GET    | `/api/users/<id>`                     | Login (sendiri / pemilik semua)    |
+| GET    | `/api/products`                       | Publik                             |
+| GET    | `/api/products/<id>`                  | Publik                             |
+| POST   | `/api/products`                       | Pemilik                            |
+| PUT    | `/api/products/<id>`                  | Pemilik                            |
+| DELETE | `/api/products/<id>`                  | Pemilik                            |
+| POST   | `/api/orders`                         | Login (user dari token)            |
+| GET    | `/api/orders`                         | Pemilik                            |
+| GET    | `/api/orders/user/<id>`               | Login (sendiri / pemilik semua)    |
+| GET    | `/api/orders/<id>/detail`             | Login (milik sendiri / pemilik)    |
+| PUT    | `/api/orders/<id>/status`             | Pemilik                            |
+| POST   | `/api/orders/<id>/cancel`             | Login (milik sendiri / pemilik)    |
+| GET    | `/api/reports/total?start=&end=`      | Pemilik                            |
+| GET    | `/api/reports/sales?start=&end=`      | Pemilik                            |
+| GET    | `/api/reports/top-products?limit=5`   | Pemilik                            |
+| GET    | `/api/audit-logs`                     | Pemilik                            |
+
+Contoh body buat pesanan (`user_id` di body diabaikan; identitas dari token):
 
 ```json
 {
-  "user_id": 2,
   "items": [
     { "product_id": 1, "jumlah": 2 },
     { "product_id": 5, "jumlah": 20 }
@@ -148,8 +174,12 @@ Contoh body buat pesanan:
    - `toko-bangunan-local.postman_environment.json`
 3. Pilih environment **Toko Bangunan Local** di kanan atas.
 4. Jalankan request **Auth -> Login Customer** atau **Auth -> Login Pemilik**.
-   Script test pada request login akan mengisi variable `userId` dan `role`.
-5. Jalankan request lain. **Buat Pesanan** otomatis mengisi variable `orderId`.
+   Script test menyimpan `accessToken`, `customerToken`, `pemilikToken`,
+   `userId`, dan `role` dari response login. Token tidak di-hardcode.
+5. Jalankan request lain. Header `Authorization: Bearer {{accessToken}}`
+   dikirim otomatis. **Buat Pesanan** mengisi variable `orderId`.
+6. Folder **RBAC Test (Pemilik vs Customer)** menguji akses pemilik (200)
+   dan penolakan customer (403), termasuk percobaan IDOR.
 
 `baseUrl` environment sudah diarahkan ke `http://localhost:3000/api`.
 
@@ -159,7 +189,19 @@ Contoh body buat pesanan:
 - Procedure: `sp_register`, `sp_login`, `sp_login_api`, `sp_change_password`, `sp_get_user_profile`, `sp_get_all_produk`, `sp_get_produk_by_id`, `sp_tambah_produk`, `sp_update_produk`, `sp_hapus_produk`, `sp_buat_pesanan`, `sp_batalkan_pesanan`, `sp_update_status_pesanan`, `sp_get_pesanan_user`, `sp_get_semua_pesanan`, `sp_get_detail_pesanan`, `sp_get_laporan_penjualan_harian`, `sp_get_total_penjualan`, `sp_get_produk_terlaris`, `sp_get_audit_logs`
 - View: `v_users`, `v_user_profile`, `v_products`, `v_products_active`, `v_stok_produk`, `v_produk_stok_rendah`, `v_orders`, `v_order_details`, `v_pesanan_user`, `v_semua_pesanan`, `v_nota_pesanan`, `v_laporan_penjualan_harian`, `v_produk_terlaris`, `v_audit_logs`
 - Trigger: log otomatis ke `audit_logs` untuk insert/update/delete pada `orders`, dan hitung ulang `total_harga` saat `order_details` berubah
-- Role database: `admin_toko`, `kasir_toko`, `customer_app`
+- Role database: `admin_toko`, `kasir_toko`, `customer_app`, dan `toko_api`
+  (runtime aplikasi, privilege minimum, dibuat manual)
+
+## Testing Keamanan
+
+```bash
+cd backend
+python -m unittest discover -s tests -v
+```
+
+Test mencakup login, token invalid/kedaluwarsa, RBAC pemilik/customer,
+anti-IDOR, validasi input, dan pemastian password tidak bocor.
+Dokumentasi lengkap: `SECURITY_IMPLEMENTATION.md`.
 
 ## ERD
 

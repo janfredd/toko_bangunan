@@ -1,3 +1,4 @@
+import json
 import os
 
 import mysql.connector
@@ -77,3 +78,28 @@ def execute_query(sql, params=None, fetch=True):
 def execute_function(sql, params=None):
     """Jalankan query yang memanggil function."""
     return execute_query(sql, params)
+
+
+def fetch_one(sql, params=None):
+    """Ambil satu baris hasil query, atau None."""
+    rows = execute_query(sql, params)
+    return rows[0] if rows else None
+
+
+def insert_audit_log(nama_tabel, aksi, record_id, data_lama=None,
+                     data_baru=None, diubah_oleh="system"):
+    """Catat aktivitas penting tanpa pernah menyimpan password/JWT."""
+    execute_query(
+        "INSERT INTO audit_logs "
+        "(nama_tabel, aksi, record_id, data_lama, data_baru, diubah_oleh) "
+        "VALUES (%s, %s, %s, %s, %s, %s)",
+        (
+            nama_tabel,
+            aksi,
+            record_id,
+            json.dumps(data_lama, default=str) if data_lama is not None else None,
+            json.dumps(data_baru, default=str) if data_baru is not None else None,
+            diubah_oleh,
+        ),
+        fetch=False,
+    )
