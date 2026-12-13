@@ -1,0 +1,15 @@
+DROP PROCEDURE IF EXISTS sp_get_all_produk;
+
+CREATE PROCEDURE sp_get_all_produk()
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+    END;
+
+    START TRANSACTION;
+
+    SELECT * FROM v_products_active;
+
+    COMMIT;
+END;

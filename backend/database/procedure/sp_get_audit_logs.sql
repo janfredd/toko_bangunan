@@ -1,0 +1,15 @@
+DROP PROCEDURE IF EXISTS sp_get_audit_logs;
+
+CREATE PROCEDURE sp_get_audit_logs()
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+    END;
+
+    START TRANSACTION;
+
+    SELECT * FROM v_audit_logs LIMIT 100;
+
+    COMMIT;
+END;

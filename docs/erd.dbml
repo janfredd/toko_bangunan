@@ -1,0 +1,99 @@
+Enum users_role {
+  customer
+  pemilik
+}
+
+Enum status_pesanan {
+  "Menunggu Pembayaran"
+  "Diproses"
+  "Dikirim"
+  "Selesai"
+  "Dibatalkan"
+}
+
+Enum aksi_audit {
+  INSERT
+  UPDATE
+  DELETE
+}
+
+Table users {
+  id int [pk, increment]
+  nama_lengkap varchar(100) [not null]
+  email varchar(100) [not null]
+  password varchar(255) [not null]
+  role users_role [not null]
+  no_telepon varchar(20)
+  alamat text
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    email [unique]
+    role
+  }
+}
+
+Table products {
+  id int [pk, increment]
+  nama_produk varchar(150) [not null]
+  deskripsi text
+  harga decimal(15,2) [not null]
+  stok int [not null, default: 0]
+  satuan varchar(20)
+  is_active boolean [default: true]
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    nama_produk
+    stok
+    is_active
+  }
+}
+
+Table orders {
+  id int [pk, increment]
+  user_id int [not null, ref: > users.id]
+  tanggal_pesanan datetime [default: `CURRENT_TIMESTAMP`]
+  total_harga decimal(15,2) [not null, default: 0]
+  status_pesanan status_pesanan [default: "Menunggu Pembayaran"]
+  alamat_pengiriman text
+
+  indexes {
+    user_id
+    tanggal_pesanan
+    status_pesanan
+  }
+}
+
+Table order_details {
+  id int [pk, increment]
+  order_id int [not null, ref: > orders.id]
+  product_id int [not null, ref: > products.id]
+  jumlah int [not null]
+  harga_satuan decimal(15,2) [not null]
+  subtotal decimal(15,2) [not null]
+
+  indexes {
+    order_id
+    product_id
+  }
+}
+
+Table audit_logs {
+  id int [pk, increment]
+  nama_tabel varchar(50) [not null]
+  aksi aksi_audit [not null]
+  record_id int [not null]
+  data_lama json
+  data_baru json
+  diubah_oleh varchar(100) [default: "system"]
+  waktu timestamp [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    nama_tabel
+    aksi
+    waktu
+    record_id
+  }
+}
