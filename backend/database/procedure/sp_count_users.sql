@@ -1,0 +1,15 @@
+DROP PROCEDURE IF EXISTS sp_count_users;
+
+CREATE PROCEDURE sp_count_users()
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+    END;
+
+    START TRANSACTION;
+
+    SELECT COUNT(*) AS total FROM users;
+
+    COMMIT;
+END;

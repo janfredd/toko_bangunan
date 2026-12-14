@@ -11,7 +11,7 @@
 --   1. Ganti 'GANTI_PASSWORD_KUAT' dengan password kuat.
 --   2. Pastikan password yang sama ditulis di backend/.env (DB_PASSWORD).
 --
--- Akun lama (admin_toko, kasir_toko, customer_app) TIDAK dihapus.
+-- Akun lama (admin_toko, customer_app) TIDAK dihapus.
 -- Akun ini hanya boleh:
 --   * EXECUTE stored procedure yang dipakai Flask
 --   * SELECT kolom users untuk verifikasi login / cek email
@@ -33,6 +33,8 @@ CREATE USER IF NOT EXISTS 'toko_api'@'localhost'
 -- ---------------------------------------------------------
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_all_produk TO 'toko_api'@'localhost';
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_produk_by_id TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_count_users TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_database_stats TO 'toko_api'@'localhost';
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_tambah_produk TO 'toko_api'@'localhost';
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_update_produk TO 'toko_api'@'localhost';
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_hapus_produk TO 'toko_api'@'localhost';
@@ -47,9 +49,18 @@ GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_laporan_penjualan_harian TO '
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_total_penjualan TO 'toko_api'@'localhost';
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_produk_terlaris TO 'toko_api'@'localhost';
 GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_user_profile TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_user_by_email TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_user_by_id TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_user_password_by_id TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_insert_user TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_update_user_password TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_pesanan_by_id TO 'toko_api'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_insert_audit_log TO 'toko_api'@'localhost';
 
 -- ---------------------------------------------------------
 -- Akses tabel minimum (level kolom, bukan seluruh tabel)
+-- Catatan: jalur runtime sudah memakai stored procedure. Grant tabel
+-- dipertahankan agar lingkungan lama tetap kompatibel.
 -- ---------------------------------------------------------
 GRANT SELECT (id, nama_lengkap, email, password, role, no_telepon, alamat)
     ON toko_bangunan_v2.users TO 'toko_api'@'localhost';

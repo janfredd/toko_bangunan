@@ -6,25 +6,25 @@ DROP USER IF EXISTS 'admin_toko'@'localhost';
 CREATE USER 'admin_toko'@'localhost' IDENTIFIED BY 'AdminToko#2026';
 GRANT ALL PRIVILEGES ON toko_bangunan_v2.* TO 'admin_toko'@'localhost';
 
--- KASIR
 
-DROP USER IF EXISTS 'kasir_toko'@'localhost';
-CREATE USER 'kasir_toko'@'localhost' IDENTIFIED BY 'KasirToko#2026';
 
-GRANT SELECT ON toko_bangunan_v2.products TO 'kasir_toko'@'localhost';
-GRANT SELECT ON toko_bangunan_v2.v_products TO 'kasir_toko'@'localhost';
-GRANT SELECT ON toko_bangunan_v2.v_products_active TO 'kasir_toko'@'localhost';
-GRANT SELECT ON toko_bangunan_v2.v_stok_produk TO 'kasir_toko'@'localhost';
-GRANT SELECT ON toko_bangunan_v2.v_produk_stok_rendah TO 'kasir_toko'@'localhost';
+DROP USER IF EXISTS 'admin_toko'@'localhost';
+CREATE USER 'admin_toko'@'localhost' IDENTIFIED BY 'AdminToko#2026';
 
-GRANT SELECT, INSERT, UPDATE ON toko_bangunan_v2.orders TO 'kasir_toko'@'localhost';
-GRANT SELECT, INSERT ON toko_bangunan_v2.order_details TO 'kasir_toko'@'localhost';
+GRANT SELECT ON toko_bangunan_v2.products TO 'admin_toko'@'localhost';
+GRANT SELECT ON toko_bangunan_v2.v_products TO 'admin_toko'@'localhost';
+GRANT SELECT ON toko_bangunan_v2.v_products_active TO 'admin_toko'@'localhost';
+GRANT SELECT ON toko_bangunan_v2.v_stok_produk TO 'admin_toko'@'localhost';
+GRANT SELECT ON toko_bangunan_v2.v_produk_stok_rendah TO 'admin_toko'@'localhost';
 
-GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_buat_pesanan TO 'kasir_toko'@'localhost';
-GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_update_status_pesanan TO 'kasir_toko'@'localhost';
-GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_pesanan_user TO 'kasir_toko'@'localhost';
-GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_semua_pesanan TO 'kasir_toko'@'localhost';
-GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_detail_pesanan TO 'kasir_toko'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON toko_bangunan_v2.orders TO 'admin_toko'@'localhost';
+GRANT SELECT, INSERT ON toko_bangunan_v2.order_details TO 'admin_toko'@'localhost';
+
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_buat_pesanan TO 'admin_toko'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_update_status_pesanan TO 'admin_toko'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_pesanan_user TO 'admin_toko'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_semua_pesanan TO 'admin_toko'@'localhost';
+GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_detail_pesanan TO 'admin_toko'@'localhost';
 
 
 -- CUSTOMER
@@ -48,4 +48,4 @@ GRANT EXECUTE ON PROCEDURE toko_bangunan_v2.sp_get_all_produk TO 'customer_app'@
 FLUSH PRIVILEGES;
 
 SELECT User, Host FROM mysql.user
-WHERE User IN ('admin_toko', 'kasir_toko', 'customer_app');
+WHERE User IN ('admin_toko', 'customer_app');
