@@ -10,7 +10,7 @@ from flask import Flask, jsonify, request
 
 from db import call_procedure, execute_query, fetch_one, insert_audit_log
 from security import (
-    create_access_token,
+    create_access_token, 
     current_user,
     hash_password,
     password_needs_rehash,
@@ -32,6 +32,7 @@ ORDER_STATUSES = (
     "Selesai",
     "Dibatalkan",
 )
+
 
 
 def response(data=None, message="OK", status=200):

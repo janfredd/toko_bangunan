@@ -9,6 +9,8 @@ import mysql.connector
 from mysql.connector.constants import ClientFlag
 from dotenv import load_dotenv
 
+from db import call_procedure
+
 BASE_DIR = Path(__file__).resolve().parent
 DB_DIR = BASE_DIR / "database"
 ENV_FILE = BASE_DIR / ".env"
@@ -38,8 +40,15 @@ SCHEMA_FILES = [
     "auth/sp_login_api.sql",
     "auth/sp_change_password.sql",
     "auth/sp_get_user_profile.sql",
+    "auth/sp_get_user_by_email.sql",
+    "auth/sp_get_user_by_id.sql",
+    "auth/sp_get_user_password_by_id.sql",
+    "auth/sp_insert_user.sql",
+    "auth/sp_update_user_password.sql",
     "procedure/sp_get_all_produk.sql",
     "procedure/sp_get_produk_by_id.sql",
+    "procedure/sp_count_users.sql",
+    "procedure/sp_get_database_stats.sql",
     "procedure/sp_tambah_produk.sql",
     "procedure/sp_update_produk.sql",
     "procedure/sp_hapus_produk.sql",
@@ -48,11 +57,14 @@ SCHEMA_FILES = [
     "procedure/sp_get_pesanan_user.sql",
     "procedure/sp_get_semua_pesanan.sql",
     "procedure/sp_get_detail_pesanan.sql",
+    "procedure/sp_get_pesanan_by_id.sql",
     "procedure/sp_update_status_pesanan.sql",
     "procedure/sp_get_audit_logs.sql",
+    "procedure/sp_insert_audit_log.sql",
     "procedure/sp_get_laporan_penjualan_harian.sql",
     "procedure/sp_get_total_penjualan.sql",
     "procedure/sp_get_produk_terlaris.sql",
+    "procedure/sp_admin_cleanup.sql",
     "triggers/trg_log_orders_insert.sql",
     "triggers/trg_log_orders_update.sql",
     "triggers/trg_log_orders_delete.sql",
@@ -204,18 +216,11 @@ def main():
         root.close()
 
     print("Mengecek koneksi memakai user aplikasi (%s)..." % cfg["user"])
-    app = connect(cfg, cfg["user"], cfg["password"], cfg["database"])
-    app_cursor = app.cursor(dictionary=True)
-    try:
-        app_cursor.execute("SELECT COUNT(*) AS total FROM products")
-        produk = app_cursor.fetchone()["total"]
-        app_cursor.execute("SELECT COUNT(*) AS total FROM users")
-        user = app_cursor.fetchone()["total"]
-        app_cursor.execute("SELECT COUNT(*) AS total FROM orders")
-        pesanan = app_cursor.fetchone()["total"]
-    finally:
-        app_cursor.close()
-        app.close()
+    stats, _ = call_procedure('sp_get_database_stats', [])
+    stat = stats[0]
+    produk = stat["total_produk"]
+    user = stat["total_user"]
+    pesanan = stat["total_pesanan"]
 
     print("")
     print("Database siap dipakai.")

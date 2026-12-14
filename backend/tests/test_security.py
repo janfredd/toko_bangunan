@@ -19,7 +19,7 @@ import jwt
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import app  # noqa: E402
-from db import execute_query, fetch_one  # noqa: E402
+from db import call_procedure  # noqa: E402
 from security import get_jwt_secret  # noqa: E402
 
 OWNER_EMAIL = "alex@gmail.com"
@@ -66,14 +66,12 @@ class SecurityTestCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         # Batalkan pesanan uji yang masih bisa dibatalkan agar stok kembali.
-        rows = execute_query(
-            "SELECT id FROM orders WHERE user_id = %s "
-            "AND status_pesanan NOT IN ('Dibatalkan', 'Selesai', 'Dikirim')",
-            (cls.test_user_id,),
-        )
+        rows, _ = call_procedure('sp_get_pesanan_user', [cls.test_user_id])
         for row in rows:
+            if row["status_pesanan"] in ('Dibatalkan', 'Selesai', 'Dikirim'):
+                continue
             cls.client.post(
-                "/api/orders/%s/cancel" % row["id"],
+                "/api/orders/%s/cancel" % row["id_pesanan"],
                 headers=cls.customer_headers(cls.test_token),
             )
 
@@ -84,21 +82,16 @@ class SecurityTestCase(unittest.TestCase):
             )
 
         try:
-            execute_query(
-                "DELETE FROM users WHERE id = %s", (cls.test_user_id,), fetch=False
-            )
+            call_procedure('sp_admin_delete_user', [cls.test_user_id], out_count=1)
             for email in cls.secondary_emails:
-                execute_query(
-                    "DELETE FROM users WHERE email = %s", (email,), fetch=False
+                call_procedure(
+                    'sp_admin_delete_user_by_email', [email], out_count=1
                 )
-            placeholders = ",".join(["%s"] * len(cls.secondary_emails))
-            execute_query(
-                "DELETE FROM audit_logs WHERE diubah_oleh IN (%s)" % placeholders,
-                tuple(cls.secondary_emails),
-                fetch=False,
-            )
+                call_procedure(
+                    'sp_admin_delete_audit_logs_by_actor', [email], out_count=1
+                )
         except Exception:
-            # Kalau akun runtime tidak punya DELETE, data uji dibiarkan.
+            # Kalau akun runtime tidak punya EXECUTE SP admin, data uji dibiarkan.
             pass
 
     # -----------------------------------------------------
@@ -240,11 +233,11 @@ class SecurityTestCase(unittest.TestCase):
         }, headers=h)
         self.assert_status(res, 201)
 
-        product_id = fetch_one(
-            "SELECT id FROM products WHERE nama_produk = %s "
-            "ORDER BY id DESC LIMIT 1",
-            ("Produk Uji Keamanan",),
-        )["id"]
+        products, _ = call_procedure('sp_get_all_produk', [])
+        matches = [
+            p for p in products if p["nama_produk"] == "Produk Uji Keamanan"
+        ]
+        product_id = max(p["id"] for p in matches)
         self.created_products.append(product_id)
 
         res = self.client.put("/api/products/%s" % product_id, json={
@@ -292,10 +285,8 @@ class SecurityTestCase(unittest.TestCase):
         order_id = res.get_json()["data"]["order_id"]
         self.__class__.order_id = order_id
 
-        pemilik_order = fetch_one(
-            "SELECT user_id, total_harga FROM orders WHERE id = %s",
-            (order_id,),
-        )
+        orders, _ = call_procedure('sp_get_pesanan_by_id', [order_id])
+        pemilik_order = orders[0]
         self.assertEqual(pemilik_order["user_id"], self.test_user_id)
         self.assertEqual(
             float(pemilik_order["total_harga"]),
@@ -419,10 +410,10 @@ class SecurityTestCase(unittest.TestCase):
         self.assert_status(res, 200)
 
     def test_13_password_hash_aman_dan_tidak_terekspos(self):
-        row = fetch_one(
-            "SELECT password FROM users WHERE id = %s", (self.test_user_id,)
+        rows, _ = call_procedure(
+            'sp_get_user_password_by_id', [self.test_user_id]
         )
-        stored = row["password"]
+        stored = rows[0]["password"]
         self.assertFalse(
             len(stored) == 64 and all(c in "0123456789abcdef" for c in stored.lower()),
             "Password tidak boleh disimpan sebagai SHA-256 tanpa salt",

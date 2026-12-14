@@ -15,7 +15,7 @@ import jwt
 from flask import g, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import execute_query
+from db import call_procedure
 
 VALID_ROLES = ("pemilik", "customer")
 LEGACY_SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -133,11 +133,7 @@ def _load_user_from_token(token):
     if token_role not in VALID_ROLES:
         return None, _error("Token tidak valid", 401)
 
-    rows = execute_query(
-        "SELECT id, nama_lengkap, email, role, no_telepon, alamat "
-        "FROM users WHERE id = %s",
-        (user_id,),
-    )
+    rows, _ = call_procedure('sp_get_user_by_id', [user_id])
     if not rows:
         return None, _error("Pengguna tidak ditemukan atau token tidak valid", 401)
 

@@ -1,16 +1,19 @@
-from db import execute_query
+from db import call_procedure
 
 # Test 1: Cek koneksi
-result = execute_query("SELECT COUNT(*) AS total FROM users")
+result, _ = call_procedure('sp_count_users', [])
 print("Total users:", result[0]['total'])
 
-# Test 2: Cek view
-result = execute_query("SELECT * FROM v_products_active LIMIT 3")
+# Test 2: Cek produk aktif
+products, _ = call_procedure('sp_get_all_produk', [])
 print("Contoh produk:")
-for p in result:
+for p in products[:3]:
     print(f"  - {p['nama_produk']} (Rp {p['harga']})")
 
-# Test 3: Cek procedure
-from db import call_procedure
-results, _ = call_procedure('sp_get_all_produk', [])
-print(f"\nTotal produk via procedure: {len(results)}")
+# Test 3: Cek produk by id
+if products:
+    detail, _ = call_procedure('sp_get_produk_by_id', [products[0]['id']])
+    print(f"\nDetail produk pertama: {detail[0]['nama_produk'] if detail else 'tidak ditemukan'}")
+
+# Test 4: Total produk via procedure
+print(f"\nTotal produk via procedure: {len(products)}")
